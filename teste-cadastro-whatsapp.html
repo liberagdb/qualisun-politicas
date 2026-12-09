@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sonda do cadastro do WhatsApp — Qualisun</title>
+<style>
+body{margin:0 auto;max-width:680px;padding:24px 16px;color:#494D54;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+h1{color:#DC750E;font-size:1.4rem}
+button{font:inherit;background:#DC750E;color:#FFFFFF;border:0;border-radius:6px;padding:.7rem 1.2rem;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+#eventos{white-space:pre-wrap;background:#F4F4F4;border-radius:6px;padding:12px;min-height:3rem}
+.alerta{color:#B00020;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>Sonda: Embedded Signup com coexistência</h1>
+<p><strong>Não confirmar o fluxo.</strong> Avançar até a tela que mostra o portfólio e o número, anotar o que aparece e fechar a janela da Meta antes do último botão. Esta página não envia nada a servidor nenhum.</p>
+<button id="botao" type="button" disabled>Abrir o fluxo da Meta</button>
+<h2>Eventos</h2>
+<div id="eventos">Carregando o SDK da Meta…</div>
+<p id="aviso" class="alerta"></p>
+<script>
+  const APP_ID = '2323605148433317';
+  const CONFIG_ID = '1887740762258619';
+  const VERSAO = 'v27.0';
+  const caixa = document.getElementById('eventos');
+  const aviso = document.getElementById('aviso');
+  const botao = document.getElementById('botao');
+  function anotar(texto) { caixa.textContent += '\n' + new Date().toLocaleTimeString() + ' ' + texto; }
+  function alertar() { aviso.textContent = 'O fluxo chegou ao fim. Avisar o Claude agora: há prazo de 24 h e o número pode ter entrado em coexistência sem receptor.'; }
+
+  window.addEventListener('message', function (evento) {
+    let origem;
+    try { origem = new URL(evento.origin).hostname; } catch (e) { return; }
+    if (origem !== 'facebook.com' && !origem.endsWith('.facebook.com')) return;
+    let dados;
+    try { dados = typeof evento.data === 'string' ? JSON.parse(evento.data) : evento.data; } catch (e) { return; }
+    if (!dados || dados.type !== 'WA_EMBEDDED_SIGNUP') return;
+    const d = dados.data || {};
+    if (dados.event === 'CANCEL') anotar('CANCEL na etapa ' + d.current_step);
+    else if (dados.event === 'ERROR') anotar('ERROR código ' + d.error_code);
+    else { anotar(dados.event + ' (waba_id ' + (d.waba_id ? 'presente' : 'ausente') + ', phone_number_id ' + (d.phone_number_id ? 'presente' : 'ausente') + ')'); alertar(); }
+  });
+
+  window.fbAsyncInit = function () {
+    FB.init({appId: APP_ID, autoLogAppEvents: true, xfbml: true, version: VERSAO});
+    botao.disabled = false;
+    caixa.textContent = 'SDK carregado. Toque no botão.';
+  };
+
+  botao.addEventListener('click', function () {
+    botao.disabled = true;
+    FB.login(function (resposta) {
+      const codigo = resposta && resposta.authResponse && resposta.authResponse.code;
+      if (codigo) { anotar('código recebido e DESCARTADO (a sonda não troca código)'); alertar(); }
+      else { anotar('o fluxo fechou sem código'); }
+      botao.disabled = false;
+    }, {config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true,
+        extras: {setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3'}});
+  });
+</script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+</body>
+</html>
